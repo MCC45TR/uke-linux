@@ -101,11 +101,13 @@ avoid full-image backups or unnecessary large artifacts during bring-up.
 
 # Package delivery and COPR housekeeping
 
-Publish only necessary runtime, integration and essential build/test packages.
-Retire completed temporary/test-only and superseded packages when they no
-longer serve a source/build dependency, supported upgrade or recovery route.
-Keep concise source and test evidence reproducible after cleanup. Coordinate
-cleanup with active builds and the shared kernel delivery queue.
+Use the main `mcc45tr/uke-linux-unstable` COPR repository for all Uke
+development builds. Publish only deliverables and their required dependencies.
+Run checks in the producing build or source workflow and keep reproducible
+evidence in the private engineering records. Do not create side repositories,
+tagged repositories or separate check, proof or temporary test RPMs.
+Retire obsolete entries after checking build dependencies, supported upgrades
+and recovery. Coordinate cleanup with active builds and the shared kernel queue.
 
 Deliver fixes as correctly versioned RPM updates through the supported
 repository and channel. Other users must receive the change through the normal
