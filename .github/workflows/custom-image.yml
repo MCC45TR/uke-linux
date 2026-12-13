@@ -1,0 +1,72 @@
+name: Custom Fedora development image
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        type: choice
+        options: [rawhide, '45']
+        default: rawhide
+      channel:
+        type: choice
+        options: [stable, dev]
+        default: stable
+      desktop:
+        type: choice
+        options: [kde-plasma, kde-mobile, gnome]
+        default: kde-plasma
+      shell:
+        type: choice
+        options: [bash, fish, zsh]
+        description: Login shell for new accounts (Fish recommended)
+        default: bash
+      filesystem:
+        type: choice
+        options: [ext4, btrfs, xfs, f2fs, zfs]
+        default: ext4
+      boot:
+        type: choice
+        options: [singb, multib, sbab]
+        default: singb
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    env:
+      UKE_CONTAINER_ENGINE: docker
+      IMAGE_RELEASE: ${{ inputs.release }}
+      IMAGE_CHANNEL: ${{ inputs.channel }}
+      IMAGE_DESKTOP: ${{ inputs.desktop }}
+      IMAGE_SHELL: ${{ inputs.shell }}
+      IMAGE_FS: ${{ inputs.filesystem }}
+      IMAGE_BOOT: ${{ inputs.boot }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: true
+          persist-credentials: false
+      - id: build
+        run: |
+          set -Eeuo pipefail
+          args=(--build image --release "$IMAGE_RELEASE" --channel "$IMAGE_CHANNEL" --desktop "$IMAGE_DESKTOP"
+                --shell "$IMAGE_SHELL" --filesystem "$IMAGE_FS" --mode "$IMAGE_BOOT" --linux-size 8192)
+          ./ukelinux.sh "${args[@]}" --dry-run
+          sudo apt-get update
+          sudo apt-get install -y jq zstd
+          ./ukelinux.sh "${args[@]}" --out "$RUNNER_TEMP/image" --yes
+          dirs=("$RUNNER_TEMP"/image/image-*/artifacts)
+          [[ ${#dirs[@]} == 1 ]]
+          cd "${dirs[0]}"
+          sha256sum --strict --quiet --check SHA256SUMS
+          jq -e '.image_built and .physical_boot_tested==false and .kernel_rpm_signature=="verified COPR signature"' manifest.json
+          mkdir "$RUNNER_TEMP/result"
+          cp manifest.json boot.img "$(jq -er .partition manifest.json).img" "$RUNNER_TEMP/result/"
+          cd "$RUNNER_TEMP/result"
+          sha256sum manifest.json *.img > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: custom-${{ inputs.channel }}-${{ inputs.desktop }}-${{ inputs.boot }}
+          path: ${{ runner.temp }}/result
+          compression-level: 0
+          if-no-files-found: error

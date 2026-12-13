@@ -105,7 +105,7 @@ The following tables apply **exclusively to the POCO Pad X1 (8 GB RAM / 512 GB s
 | Stylus | 🟡 Partial | Pen input works, but pressure sensitivity and tilt are not supported yet. |
 | USB mouse | 🟢 Working | Tested with a receiver through the powered Juo dock. |
 | USB and pogo keyboards | 🟡 Partial | USB keyboard enumeration works. Pogo authentication and desktop integration are packaged. Physical typing, touchpad and wake testing remain open. USB-C keyboard support in initramfs passed build-level checks; physical emergency-mode use remains unverified. |
-| KDE Plasma on-screen keyboard | 🟢 Working | The standard Plasma on-screen keyboard works. A separate initramfs emergency touchscreen terminal, with Enter, arrow keys and Ctrl+D, passed signed ARM64 and Dracut checks and is included in newer Unstable builds. Physical emergency input remains unverified. |
+| KDE Plasma on-screen keyboard | 🟢 Working | The standard Plasma on-screen keyboard works. A separate initramfs emergency touchscreen terminal, with Enter, arrow keys and Ctrl+D, passed signed ARM64 and Dracut checks and is included in newer Dev builds. Physical emergency input remains unverified. |
 
 </details>
 
@@ -219,22 +219,17 @@ The build menu includes desktop, filesystem, boot layout and package channel opt
 
 ### Manual GitHub image builds
 
-Open [EXT4 singleboot image and release](https://github.com/MCC45TR/uke-linux/actions/workflows/image-release.yml)
-and select **Run workflow** on `Fedora`. Choose KDE Plasma, GNOME, Cutefish
-or Plasma Mobile, a login shell, and an initial 16 GiB or 8 GiB filesystem
-(16 GiB is the default). The workflow uses the Unstable channel.
-`latest` resolves the current Unstable kernel once per run.
-You can also supply an exact `7.3.x-N.fc46` version.
+Run `./ukelinux.sh --dry-run` to preview the default Fedora Rawhide, Stable,
+KDE Plasma, Bash, ext4 and LinuxOnly profile. The [image guide](uke-fedora-builder/docs/IMAGE-PROFILES.md)
+describes the CLI, account defaults and installation limits.
 
-The workflow uses a native Ubuntu ARM64 runner to compose images from signed
-packages. The [Cutefish workflow](https://github.com/MCC45TR/uke-linux/actions/workflows/cutefish-image.yml)
-checks source contracts and host capacity; its `compose` job produces test
-artifacts. Cutefish and Plasma Mobile still require physical first-login and
-device validation. The separate [Fastboot builder workflow](https://github.com/MCC45TR/uke-fedora-builder/actions/workflows/source-contracts.yml)
-offers the optional `fastboot_boot_avb` profile. Optional publication creates an
-image-only pre-release. The hosted image workflow retains image downloads for
-seven days and manifests/build receipts for 90 days. Successful composition or
-CI checks do not establish physical boot, first-account setup, charging or recovery.
+[Standard Fedora images](.github/workflows/desktop-images.yml) selects one
+release and channel, then builds KDE Plasma and GNOME for both LinuxOnly and
+Linux+Android from one signed kernel and shared Fedora base. Only a complete
+set of four archives passes series verification. These are development
+artifacts. Publication and physical installation remain unqualified.
+Use [Custom Fedora image](.github/workflows/custom-image.yml) for individual
+root and boot artifacts, including KDE Mobile or a different login shell.
 
 ### Updates
 
