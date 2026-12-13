@@ -1,26 +1,16 @@
-# Distribution roadmap and consolidated development history
+# Uke Linux distributions
 
-**Recorded: 1 November 2026.** This file describes project organization, not a
-new hardware qualification or release.
+## Distribution branches
 
-## Distribution editions
-
-| Edition | Status | Development branch |
+| Distribution | Branch | Scope |
 | --- | --- | --- |
-| Fedora Rawhide (AArch64) | Active community port; experimental alpha | `Fedora` |
-| Ubuntu 27.04 (ARM64) | Source packaging in progress; no published packages or qualified image | `Ubuntu` |
-| Arch Linux (AArch64) | Planned; no qualified image, installer or device result | Not created |
+| Fedora Rawhide | [Fedora](https://github.com/MCC45TR/uke-linux/tree/Fedora) | Default branch. Experimental AArch64 desktop images and device integration. |
+| Ubuntu | [Ubuntu](https://github.com/MCC45TR/uke-linux/tree/Ubuntu) | ARM64 packaging and test root development. |
+| Arch Linux | [Arch-Linux](https://github.com/MCC45TR/uke-linux/tree/Arch-Linux) | Early development. No qualified installation image. |
 
-The `Ubuntu` branch now contains source packaging integration; see
-[Ubuntu package migration](UBUNTU-PACKAGES.md). Fedora remains independent.
-Shared component sources retain both RPM and Debian packaging.
-
-The kernel, device trees, firmware boundary, hardware-support components and
-platform-level boot experiments may be reused between editions, subject to
-licensing and compatibility. Each edition must independently define its
-userspace, package manager, image/build integration, initramfs, upgrade path,
-recovery strategy, and installation/test evidence. A Fedora working status
-does not imply an Ubuntu or Arch Linux working status.
+Each branch pins its own components. Boot, recovery, updates and hardware
+support need separate validation for each distribution. Use the component
+commits recorded in the selected branch to reproduce a checkout.
 
 ## Historical branches incorporated into Git ancestry
 
@@ -67,16 +57,9 @@ a guest launch, suspend/resume and recovery behaviour, and device test evidence.
 Do not enable unverified EL2/KVM profiles or re-pin the active kernel solely
 because these histories were consolidated.
 
-## Branch operations and integrations
+## Component tracking
 
-GitHub Actions image composition and component refresh now target `Fedora`
-in this edition. The component repositories intentionally continue to track
-their own `main` branches (OrangeFox tracks `R12.0`); **their default
-branches are independent of this parent repository**.
-
-After selecting `Fedora` as this repository's GitHub default branch, retire
-`main`, `TEST`, `work/kvm73-el2-20261025` and
-`release/release-readiness-main-20261101` from the remote branch list.
-Their commit histories remain reachable from `Fedora` because they were
-either merged previously or incorporated as additional merge parents.
-Verify external scripts, links and consumers before deleting the old default.
+The kernel tracks `7.3.x` and OrangeFox tracks `R12.0`. The other
+components track `main`. Git records the exact commit for each component.
+The scheduled refresh on Fedora accepts fast-forward updates only.
+Ubuntu and Arch Linux maintain their own selections.

@@ -8,7 +8,7 @@ Experimental kernel1006 was found in the separate test/power channel and its
 exact emitted source is staged. See the
 [test-image gates](uke-linux-hardware-support/packaging/ubuntu/TEST-IMAGE-GATES.md).
 
-The hardware-support submodule tracks the `ubuntu` packaging branch. Common
+The hardware-support submodule pins the Ubuntu packaging sources and tracks `main`. Common
 component sources and RPM recipes remain shared and unchanged; Debian overlays
 hold distribution dependencies and lifecycle integration. See the
 [migration report](uke-linux-hardware-support/packaging/ubuntu/README.md),
