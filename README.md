@@ -33,15 +33,19 @@ Touch, Wi-Fi, Bluetooth, automatic rotation and brightness, four-speaker audio a
 
 **Latest device-tested kernel:** `7.3.6-27-unstable`, booted through the stock Android bootloader. **Latest signed development build:** `7.3.6-28-unstable`, with a matching rescue package. The latter has been installed via DNF on the reference device, but boot staging and runtime validation remain pending. These development kernels are newer than the currently listed installation archives. [7.3.6-27 build](https://copr.fedorainfracloud.org/coprs/build/11401690/) · [7.3.6-28 build](https://copr.fedorainfracloud.org/coprs/build/11402249/) · [7.3.6-28 rescue](https://copr.fedorainfracloud.org/coprs/build/11402292/)
 
-## Distribution roadmap
+## Distribution branches
 
-**Fedora Rawhide is the only active distribution port.** Development
-uses the `Fedora` branch. An Ubuntu ARM64 test root is under development
-and qualification; an Arch Linux edition is planned.
+| Distribution | Branch | Scope |
+| --- | --- | --- |
+| Fedora Rawhide | [Fedora](https://github.com/MCC45TR/uke-linux/tree/Fedora) | Default branch. Experimental AArch64 desktop images and device integration. |
+| Ubuntu | [Ubuntu](https://github.com/MCC45TR/uke-linux/tree/Ubuntu) | ARM64 packaging and test root development. |
+| Arch Linux | [Arch-Linux](https://github.com/MCC45TR/uke-linux/tree/Arch-Linux) | Early development. No qualified installation image. |
 
-Earlier TEST and EL2/KVM work is retained in Git history for reference.
-The `Fedora` branch records the reviewed component revisions. See the
-[distribution roadmap and consolidated branch notes](DISTRIBUTIONS.md).
+Each branch pins its own components. Boot, recovery, updates and hardware
+support need separate validation for each distribution. Use the component
+commits recorded in the selected branch to reproduce a checkout.
+
+[Distribution history and component tracking](DISTRIBUTIONS.md)
 
 ## Downloads
 
@@ -202,12 +206,10 @@ git pull --ff-only --recurse-submodules
 git submodule update --init --recursive
 ```
 
-The components track the branches declared in `.gitmodules` (`main`, or `R12.0`
-for OrangeFox). The hourly workspace workflow updates their recorded revisions
-after validation. To follow the component branch tips immediately, run
-`git submodule update --init --remote --checkout`. Keep local component changes
-committed or stashed before updating. Git submodules always record a commit in
-the parent; branch tracking and the refresh workflow advance that record.
+The workspace pins each component to an exact commit. Its hourly refresh
+accepts fast-forward updates from `7.3.x` for Senemos, `R12.0` for OrangeFox
+and `main` for the other components. A branch that is behind its pin or
+has diverged requires a separate integration review.
 
 For a kernel-only build:
 
@@ -271,7 +273,7 @@ for the installed profile.
 
 | Component | Repository |
 | --- | --- |
-| Kernel and device trees | [senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) |
+| Kernel and device trees | [senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline/tree/7.3.x) |
 | Hardware integration and packages | [uke-linux-hardware-support](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main) |
 | Image builder | [uke-fedora-builder](https://github.com/MCC45TR/uke-fedora-builder/tree/main) |
 | Image distribution | [uke-linux-images](https://github.com/MCC45TR/uke-linux-images/tree/main) |

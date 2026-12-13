@@ -59,8 +59,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           submodules: true
-      - name: Follow the configured component branches
-        run: git submodule update --init --remote --checkout --jobs 6
+      - name: Advance component pins without rolling back integrated work
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/refresh-components.sh
       - name: Verify component checkouts and the public landing layout
         run: *workspace_layout
       - name: Validate Core image entry contracts
