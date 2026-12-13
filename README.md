@@ -298,14 +298,18 @@ serial numbers, credentials and personal data from logs and screenshots.
 Repository links track active development branches. To reproduce a specific
 workspace, use the component commits pinned by your distribution branch.
 
-## Acknowledgments and license
+## Contributors
 
 Thanks to [RealDexxo](https://github.com/RealDexxo) for speaker support and
 improvements to the build scripts.
 
 Special thanks to [Shantil-K](https://github.com/Shantil-K) for major contributions
-to camera bring-up and image quality, offline charging,Wi-Fi Direct, display wake times, speaker protection, UFS storage support, and
-many other kernel and hardware improvements.
+to camera bring-up and image quality, offline charging, Wi-Fi Direct, display wake times,
+speaker protection, UFS storage support and many other kernel and hardware improvements.
+
+See [contributor profiles and Xiaomi Pad 7 compatibility notes](AUTHORS.md).
+
+## License
 
 Original project files use the [MIT License](LICENSE). Components retain their
 own licenses and attribution.
