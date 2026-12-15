@@ -11,6 +11,16 @@ on:
         type: choice
         options: [stable, dev]
         default: stable
+      shell:
+        description: Login shell for new accounts
+        type: choice
+        options: [bash, fish, zsh]
+        default: bash
+      layouts:
+        description: Boot layouts for both desktops
+        type: choice
+        options: [all, singb]
+        default: all
       kernel_rpm:
         description: Signed RPM version-release, resolved once in the shared core
         type: string
@@ -22,6 +32,8 @@ concurrency:
   cancel-in-progress: false
 env:
   IMAGE_CHANNEL: ${{ inputs.channel }}
+  IMAGE_SHELL: ${{ inputs.shell }}
+  IMAGE_LAYOUTS: ${{ inputs.layouts }}
   IMAGE_RELEASE: ${{ inputs.release }}
   IMAGE_KERNEL_RPM: ${{ inputs.kernel_rpm }}
 jobs:
@@ -36,7 +48,9 @@ jobs:
           submodules: true
           persist-credentials: false
       - run: |
-          ./ukelinux.sh --dry-run --release "$IMAGE_RELEASE" --channel "$IMAGE_CHANNEL" --kernel-rpm "$IMAGE_KERNEL_RPM"
+          mode=multiboot
+          if [[ $IMAGE_LAYOUTS == singb ]]; then mode=singleboot; fi
+          ./ukelinux.sh --build image --dry-run --mode "$mode" --linux-size 8192 --shell "$IMAGE_SHELL" --release "$IMAGE_RELEASE" --channel "$IMAGE_CHANNEL" --kernel-rpm "$IMAGE_KERNEL_RPM"
           sudo apt-get update
           sudo apt-get install -y jq zstd
       - id: build
@@ -56,7 +70,7 @@ jobs:
       fail-fast: false
       matrix:
         desktop: [kde-plasma, gnome]
-        boot: [singb, multib]
+        boot: ${{ fromJSON(inputs.layouts == 'singb' && '["singb"]' || '["singb","multib"]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
