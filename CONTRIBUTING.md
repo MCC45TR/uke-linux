@@ -101,7 +101,7 @@ avoid full-image backups or unnecessary large artifacts during bring-up.
 
 # Package delivery and COPR housekeeping
 
-Use the main `mcc45tr/uke-linux-unstable` COPR repository for all Uke
+Use the main `mcc45tr/uke-linux-dev` COPR repository for all Uke
 development builds. Publish only deliverables and their required dependencies.
 Run checks in the producing build or source workflow and keep reproducible
 evidence in the private engineering records. Do not create side repositories,
