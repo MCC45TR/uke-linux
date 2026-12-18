@@ -106,6 +106,7 @@ jobs:
       - id: image
         env:
           IMAGE_DESKTOP: kde-mobile
+          UKE_MOBILE_TEST_HASH: ${{ secrets.UKE_MOBILE_TEST_1218_50338482528 }}
           IMAGE_BOOT: singb
         run: bash uke-fedora-builder/scripts/standard-image.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
