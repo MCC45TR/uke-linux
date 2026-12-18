@@ -25,6 +25,10 @@ on:
         description: Signed RPM version-release, resolved once in the shared core
         type: string
         default: latest
+      source_run:
+        description: Successful Standard Fedora image run to republish without rebuilding
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -38,6 +42,7 @@ env:
   IMAGE_KERNEL_RPM: ${{ inputs.kernel_rpm }}
 jobs:
   core:
+    if: inputs.source_run == ''
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     outputs:
@@ -93,8 +98,9 @@ jobs:
           path: ${{ steps.image.outputs.directory }}
           compression-level: 0
           if-no-files-found: error
+          retention-days: ${{ matrix.boot == 'singb' && 1 || 0 }}
   mobile:
-    if: inputs.channel == 'dev' && inputs.layouts == 'singb'
+    if: inputs.source_run == '' && inputs.channel == 'dev' && inputs.layouts == 'singb'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
     steps:
@@ -115,19 +121,119 @@ jobs:
           path: ${{ steps.image.outputs.directory }}
           compression-level: 0
           if-no-files-found: error
+          retention-days: 1
   verify:
     needs: [core, build, mobile]
-    if: ${{ !cancelled() && needs.core.result == 'success' && needs.build.result == 'success' && (needs.mobile.result == 'success' || needs.mobile.result == 'skipped') }}
+    if: ${{ !cancelled() && (inputs.source_run != '' || (needs.core.result == 'success' && needs.build.result == 'success' && (needs.mobile.result == 'success' || needs.mobile.result == 'skipped'))) }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           submodules: true
           persist-credentials: false
+      - name: Confirm the original successful producer
+        if: inputs.source_run != ''
+        env:
+          SOURCE_RUN: ${{ inputs.source_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          [[ $SOURCE_RUN =~ ^[1-9][0-9]*$ && $IMAGE_LAYOUTS == singb ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .conclusion=="success" and .path==".github/workflows/desktop-images.yml" and
+              .repository.full_name==$repo and .head_repository.full_name==$repo'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: ${{ inputs.channel }}-*
           path: ${{ runner.temp }}/series
+          run-id: ${{ inputs.source_run || github.run_id }}
+          github-token: ${{ github.token }}
       - env:
           CORE_SHA: ${{ needs.core.outputs.digest }}
-        run: bash uke-fedora-builder/scripts/verify-series.sh "$RUNNER_TEMP/series" "$IMAGE_RELEASE" "$IMAGE_CHANNEL" "$CORE_SHA"
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          set -Eeuo pipefail
+          if [[ -n $SOURCE_RUN ]]; then
+            CORE_SHA=$(jq -er .shared_core_sha256 "$RUNNER_TEMP/series/$IMAGE_CHANNEL-kde-plasma-singb/manifest.json")
+            if [[ $IMAGE_KERNEL_RPM != latest ]]; then
+              for manifest in "$RUNNER_TEMP/series/"*/manifest.json; do
+                jq -e --arg evr "$IMAGE_KERNEL_RPM" '(.rpm_version_release + .rpm_dist) == $evr' "$manifest"
+              done
+            fi
+          fi
+          bash uke-fedora-builder/scripts/verify-series.sh "$RUNNER_TEMP/series" "$IMAGE_RELEASE" "$IMAGE_CHANNEL" "$CORE_SHA"
+      - name: Select the verified singleboot ZIPs
+        id: archives
+        run: |
+          set -Eeuo pipefail
+          desktops=(kde-plasma gnome)
+          if [[ $IMAGE_CHANNEL == dev && $IMAGE_LAYOUTS == singb ]]; then desktops+=(kde-mobile); fi
+          for desktop in "${desktops[@]}"; do
+            directory="$RUNNER_TEMP/series/$IMAGE_CHANNEL-$desktop-singb"
+            files=("$directory"/*.zip)
+            [[ ${#files[@]} == 1 && -f ${files[0]} ]]
+            archive=${files[0]##*/}
+            expected=$(awk -v archive="$archive" '$2 == archive {print $1}' "$directory/SHA256SUMS")
+            [[ $expected =~ ^[0-9a-f]{64}$ ]]
+            printf '%s=%s\n%s_sha256=%s\n' "$desktop" "${files[0]}" "$desktop" "$expected" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: plasma
+        with:
+          path: ${{ steps.archives.outputs.kde-plasma }}
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: gnome
+        with:
+          path: ${{ steps.archives.outputs.gnome }}
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: inputs.channel == 'dev' && inputs.layouts == 'singb'
+        id: mobile
+        with:
+          path: ${{ steps.archives.outputs.kde-mobile }}
+          archive: false
+          if-no-files-found: error
+      - name: Verify direct download digests and list installation archives
+        env:
+          PLASMA: ${{ steps.archives.outputs.kde-plasma }}
+          PLASMA_SHA: ${{ steps.archives.outputs.kde-plasma_sha256 }}
+          PLASMA_DIGEST: ${{ steps.plasma.outputs.artifact-digest }}
+          PLASMA_URL: ${{ steps.plasma.outputs.artifact-url }}
+          GNOME: ${{ steps.archives.outputs.gnome }}
+          GNOME_SHA: ${{ steps.archives.outputs.gnome_sha256 }}
+          GNOME_DIGEST: ${{ steps.gnome.outputs.artifact-digest }}
+          GNOME_URL: ${{ steps.gnome.outputs.artifact-url }}
+          MOBILE: ${{ steps.archives.outputs.kde-mobile }}
+          MOBILE_SHA: ${{ steps.archives.outputs.kde-mobile_sha256 }}
+          MOBILE_DIGEST: ${{ steps.mobile.outputs.artifact-digest }}
+          MOBILE_URL: ${{ steps.mobile.outputs.artifact-url }}
+        run: |
+          set -Eeuo pipefail
+          artifact_path="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/"
+          printf '## Direct Fastboot installation ZIPs\n\n' >> "$GITHUB_STEP_SUMMARY"
+          for desktop in PLASMA GNOME MOBILE; do
+            archive=${!desktop}
+            if [[ -z $archive && $desktop == MOBILE ]]; then continue; fi
+            sha=${desktop}_SHA
+            digest=${desktop}_DIGEST
+            url=${desktop}_URL
+            link=${!url}
+            [[ ${!sha} =~ ^[0-9a-f]{64}$ && ${!sha} == "${!digest}" ]]
+            [[ $link == "$artifact_path"* && ${link#"$artifact_path"} =~ ^[1-9][0-9]*$ ]]
+            printf -- '- [%s](%s) — SHA-256 `%s`\n' "${archive##*/}" "$link" "${!sha}" >> "$GITHUB_STEP_SUMMARY"
+          done
+          cat >> "$GITHUB_STEP_SUMMARY" <<'GUIDE'
+
+          Download the appropriate ZIP above and use it directly with `fastboot -S 96M update <downloaded-file.zip>`.
+          Use an unlocked Uke in bootloader Fastboot on the supported stock partition layout.
+          A bootloader that prefixes numeric partition sizes with whitespace needs the compatible Uke Fastboot client.
+          Select the appropriate boot slot before installation. Keep compatible firmware and a backup.
+          Installation replaces super and userdata, including existing data.
+          GUIDE
