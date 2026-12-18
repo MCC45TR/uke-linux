@@ -17,7 +17,7 @@ on:
         options: [bash, fish, zsh]
         default: bash
       layouts:
-        description: Boot layouts for both desktops
+        description: Boot layouts for the selected desktops
         type: choice
         options: [all, singb]
         default: all
@@ -93,8 +93,30 @@ jobs:
           path: ${{ steps.image.outputs.directory }}
           compression-level: 0
           if-no-files-found: error
+  mobile:
+    if: inputs.channel == 'dev' && inputs.layouts == 'singb'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y jq zstd
+      - id: image
+        env:
+          IMAGE_DESKTOP: kde-mobile
+          IMAGE_BOOT: singb
+        run: bash uke-fedora-builder/scripts/standard-image.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ inputs.channel }}-kde-mobile-singb
+          path: ${{ steps.image.outputs.directory }}
+          compression-level: 0
+          if-no-files-found: error
   verify:
-    needs: [core, build]
+    needs: [core, build, mobile]
+    if: ${{ !cancelled() && needs.core.result == 'success' && needs.build.result == 'success' && (needs.mobile.result == 'success' || needs.mobile.result == 'skipped') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
