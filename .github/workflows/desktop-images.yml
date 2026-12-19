@@ -181,6 +181,36 @@ jobs:
             [[ $expected =~ ^[0-9a-f]{64}$ ]]
             printf '%s=%s\n%s_sha256=%s\n' "$desktop" "${files[0]}" "$desktop" "$expected" >> "$GITHUB_OUTPUT"
           done
+      - name: Verify bundled Uke Fastboot against the Xiaomi bootloader reply
+        if: inputs.source_run == '' && inputs.channel == 'dev'
+        env:
+          PLASMA: ${{ steps.archives.outputs.kde-plasma }}
+          GNOME: ${{ steps.archives.outputs.gnome }}
+          MOBILE: ${{ steps.archives.outputs.kde-mobile }}
+        run: |
+          set -Eeuo pipefail
+          tool="$RUNNER_TEMP/host-fastboot"
+          mkdir "$tool"
+          for archive in "$PLASMA" "$GNOME" "${MOBILE:-}"; do
+            if [[ -z $archive ]]; then continue; fi
+            unzip -p "$archive" uke-fastboot-linux-x86_64 > "$tool/fastboot"
+            printf '%s  %s\n' 167252bb5c8da7c286f3a8f191378b207e4595974547df9a70a22bf7bf4867aa "$tool/fastboot" | sha256sum -c --strict
+            unzip -p "$archive" uke-fastboot-linux-x86_64-notices.tar.xz > "$tool/notices.tar.xz"
+            printf '%s  %s\n' f191dcee4de8a8275e629cedfaf0b7632677442b57ee639bf0871e5efe37d2dc "$tool/notices.tar.xz" | sha256sum -c --strict
+            unzip -p "$archive" android-info.txt | cmp - uke-fedora-builder/configs/images/rawhide-fastboot/android-info.txt
+          done
+          chmod 0755 "$tool/fastboot"
+          curl --proto '=https' -fsSL --retry 3 --max-filesize 16777216 \
+            https://dl.google.com/android/repository/platform-tools_r37.0.1-linux.zip -o "$tool/platform-tools.zip"
+          (cd "$tool"; echo 'd230f13842f60f782a8645f9c813f8f845bf36089ea7289f28c48f17979313f1  platform-tools.zip' | sha256sum -c --strict)
+          unzip -p "$tool/platform-tools.zip" platform-tools/fastboot > "$tool/stock-fastboot"
+          chmod 0755 "$tool/stock-fastboot"
+          base=$(jq -er --arg release "$IMAGE_RELEASE" '.fedora_targets[$release].images.x86_64' uke-fedora-builder/configs/build-rules.json)
+          [[ $base =~ ^registry[.]fedoraproject[.]org/fedora@sha256:[a-f0-9]{64}$ ]]
+          docker run --rm -v "$tool:/host-tool:ro" -v "$PWD/uke-fedora-builder:/builder:ro" "$base" bash -Eeuo pipefail -c '
+            dnf5 -y --setopt=install_weak_deps=False install fmt jq socat zip diffutils
+            UKE_TEST_PADDED_GETVAR=reject FASTBOOT=/host-tool/stock-fastboot bash /builder/tests/rawhide-fastboot-update.sh
+            UKE_TEST_PADDED_GETVAR=1 FASTBOOT=/host-tool/fastboot bash /builder/tests/rawhide-fastboot-update.sh'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: plasma
         with:
@@ -231,9 +261,12 @@ jobs:
           done
           cat >> "$GITHUB_STEP_SUMMARY" <<'GUIDE'
 
-          Download the appropriate ZIP above and use it directly with `fastboot -S 96M update <downloaded-file.zip>`.
           Use an unlocked Uke in bootloader Fastboot on the supported stock partition layout.
-          A bootloader that prefixes numeric partition sizes with whitespace needs the compatible Uke Fastboot client.
+          On Fedora x86_64, extract `install.sh` and run `bash install.sh <downloaded-file.zip> <SHA-256-above>`.
+          New Dev ZIPs include the signed Uke Fastboot client for this installer.
+          For an older ZIP or a direct command, use the installed Uke client:
+          `/usr/libexec/uke-fastboot-host/fastboot -S 96M update <downloaded-file.zip>`.
+          Stock Fastboot can reject a valid Xiaomi partition size that starts with a space.
           Select the appropriate boot slot before installation. Keep compatible firmware and a backup.
           Installation replaces super and userdata, including existing data.
           GUIDE
