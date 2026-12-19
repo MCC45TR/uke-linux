@@ -259,12 +259,18 @@ jobs:
             [[ $link == "$artifact_path"* && ${link#"$artifact_path"} =~ ^[1-9][0-9]*$ ]]
             printf -- '- [%s](%s) — SHA-256 `%s`\n' "${archive##*/}" "$link" "${!sha}" >> "$GITHUB_STEP_SUMMARY"
           done
+          builder_commit=$(git -C uke-fedora-builder rev-parse HEAD)
+          printf '\n[Linux Fastboot installer](https://github.com/MCC45TR/uke-fedora-builder/blob/%s/configs/images/rawhide-fastboot/install.sh)\n' \
+            "$builder_commit" >> "$GITHUB_STEP_SUMMARY"
           cat >> "$GITHUB_STEP_SUMMARY" <<'GUIDE'
 
           Use an unlocked Uke in bootloader Fastboot on the supported stock partition layout.
-          On Fedora x86_64, extract `install.sh` and run `bash install.sh <downloaded-file.zip> <SHA-256-above>`.
-          New Dev ZIPs include the signed Uke Fastboot client for this installer.
-          For an older ZIP or a direct command, use the installed Uke client:
+          On Fedora x86_64, use the Linux installer with a Dev ZIP that includes Uke Fastboot.
+          Run
+          `bash install.sh --enable-fastboot <downloaded-file.zip> <SHA-256-above>` once.
+          Open a new terminal with `~/.local/bin` ahead of `/usr/bin` and run
+          `fastboot update <downloaded-file.zip>`.
+          For an older ZIP, use the installed Uke client:
           `/usr/libexec/uke-fastboot-host/fastboot -S 96M update <downloaded-file.zip>`.
           Stock Fastboot can reject a valid Xiaomi partition size that starts with a space.
           Select the appropriate boot slot before installation. Keep compatible firmware and a backup.
