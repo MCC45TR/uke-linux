@@ -34,26 +34,29 @@ remoteproc never probed.
 
 ## Coherence (verified)
 
-Running on HTP0 is not enough - the output must be correct. On Hexagon v73
-two accelerated paths compute garbage:
+Running on HTP0 is not enough - the output must be correct. On this Hexagon
+v73 part (4 MB VTCM) the HMX has no FP16 datapath, so the FP16 HMX kernels
+compute garbage while integer HMX and HVX are correct.
 
-- **FLASH_ATTN_EXT** (`-fa` on, the default in recent builds)
-- **HMX matmul** (`GGML_HEXAGON_MM_SELECT` unset)
+The working fast configuration is `-fa on` with
+`GGML_HEXAGON_FA_SELECT=1` and `GGML_HEXAGON_MM_SELECT` left at its default
+(3): flash attention runs on HVX, matmuls on HMX.
 
-Measured with `llama-perplexity` on Qwen2.5-0.5B (same text each time):
+Measured with `llama-perplexity` on Qwen3-1.7B-Q4_0:
 
 | configuration | perplexity |
 |---|---|
-| default (FA on, HMX on) | 3,121,994 |
-| `-fa off` (HMX still on) | 3,121,994 |
-| `-fa off` + `GGML_HEXAGON_MM_SELECT=1` (HVX) | **1.92** |
-| `-fa off` + `GGML_HEXAGON_NHMX=0` (HVX) | **1.92** |
+| `-fa on` + `GGML_HEXAGON_FA_SELECT=1` (HMX matmul) | **39.81** |
+| `-fa off` + `GGML_HEXAGON_MM_SELECT=1` (HVX only) | 41.01 |
+| `-fa off` + `GGML_HEXAGON_MM_SELECT=2` (FP16 HMX only) | 151,936 |
+| `-fa off` + `GGML_HEXAGON_MM_SELECT=3` (W8A8 + FP16 HMX) | 2,584,543 |
 
-CPU reference on the same text: 1.92. With the two workarounds the model
-actually answers ("The capital of France is Paris."), at the cost of HMX
-throughput (~48 t/s generation on 0.5B instead of ~90 t/s garbage).
-`-ub 64` is coherent and ~50% faster on prompt than the `-ub 4` that was
-previously needed; the old `ub>=5 corrupts` limit was the broken FA/HMX path.
+The FP16 HMX path silently returns zero/constant data - the worst case has a
+perplexity exactly equal to the vocabulary size. Speed with HMX matmul:
+Qwen2.5-0.5B answers "The capital of France is Paris." at 887.8 t/s prompt /
+82.2 t/s generation; Qwen3-1.7B runs ~147 t/s prompt / 31.9 t/s generation.
+HMX only engages for batches of at least 5 tokens, so token generation stays
+on HVX; this is a prefill win. `-ub 64` is coherent and fast.
 
 ## Runtime pieces provided here
 
