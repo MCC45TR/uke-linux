@@ -3,7 +3,6 @@
 Status: **working** - Qwen3-1.7B runs fully on HTP0 (~40 t/s generation,
 ~170-350 t/s prompt processing), including `llama-server`.
 
-Reported by @saksham-991, upstream MCC45TR.
 
 ## Symptom
 
