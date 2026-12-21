@@ -28,7 +28,11 @@ __pycache__/
 /docs
 /manifests
 /reports
-/scripts
+/scripts/*
+!/scripts/npu/
+/scripts/npu/*
+!/scripts/npu/README.md
+!/scripts/npu/*.sh
 /tests
 /PLAN.md
 /DEVICE-STATUS.md

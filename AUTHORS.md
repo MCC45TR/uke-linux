@@ -45,3 +45,8 @@ COPR test build, image only), RAM boot and then boot_a, 2 December 2026:
 
 These excerpts describe specific Xiaomi Pad 7 builds. See [hardware support](README.md#hardware-support)
 for current POCO Pad X1 results.
+
+## [saksham-991](https://github.com/saksham-991)
+
+saksham-991 contributed the [Hexagon HTP launcher and FastRPC search path](https://github.com/MCC45TR/uke-linux/pull/26)
+for the Xiaomi Pad 7, including the v73 flash attention settings.
