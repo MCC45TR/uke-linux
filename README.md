@@ -194,6 +194,7 @@ Kernel and package versions vary between tests.
 | Notification LED and flashlight | 🟢 Working | Uke Control adjusts RGB color and brightness. Flashlight settings include off, 50% and 100%. |
 | Clock | 🟡 Partial | Saved time is restored before network synchronization. RTC alarms can wake the tablet. Independent wall-clock retention remains unverified. |
 | Platform services | 🟡 Partial | ADSP, WPSS and PMIC GLINK services run. CDSP compute and broader restart recovery need more testing. |
+| Hexagon NPU | 🟡 Experimental | [HTP0 launcher and checks](scripts/npu/README.md) for an existing llama.cpp runtime. Local device verification is pending. |
 | CoreSight tracing | ⏸️ Disabled | Tracing remains disabled following earlier resets. |
 
 </details>
