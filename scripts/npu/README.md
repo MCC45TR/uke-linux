@@ -32,12 +32,35 @@ remoteproc never probed.
    must be the same build (here `CDSP.HT.3.0-00875.4-LANAI-1`).
    This fixes the remaining `0x80000600` (DSP rejected shell creation).
 
+## Coherence (verified)
+
+Running on HTP0 is not enough - the output must be correct. On Hexagon v73
+two accelerated paths compute garbage:
+
+- **FLASH_ATTN_EXT** (`-fa` on, the default in recent builds)
+- **HMX matmul** (`GGML_HEXAGON_MM_SELECT` unset)
+
+Measured with `llama-perplexity` on Qwen2.5-0.5B (same text each time):
+
+| configuration | perplexity |
+|---|---|
+| default (FA on, HMX on) | 3,121,994 |
+| `-fa off` (HMX still on) | 3,121,994 |
+| `-fa off` + `GGML_HEXAGON_MM_SELECT=1` (HVX) | **1.92** |
+| `-fa off` + `GGML_HEXAGON_NHMX=0` (HVX) | **1.92** |
+
+CPU reference on the same text: 1.92. With the two workarounds the model
+actually answers ("The capital of France is Paris."), at the cost of HMX
+throughput (~48 t/s generation on 0.5B instead of ~90 t/s garbage).
+`-ub 64` is coherent and ~50% faster on prompt than the `-ub 4` that was
+previously needed; the old `ub>=5 corrupts` limit was the broken FA/HMX path.
+
 ## Runtime pieces provided here
 
 - `scripts/npu/setup-htp.sh`: idempotent setup (shells from dsp_a if present,
   udev rule for fastrpc, modules-load for the dma heap, CDSP start).
-- `scripts/npu/qwen-htp.sh`: tuned llama launcher (`-t 8 -b 256`; the
-  `GGML_HEXAGON_*` tuning flags were neutral or worse).
+- `scripts/npu/qwen-htp.sh`: tuned llama launcher (`-t 8 -b 256 -ub 64
+  -fa off`, `GGML_HEXAGON_MM_SELECT=1`; see Coherence).
 - `scripts/npu/htp-smoke-test.sh`: end-to-end check.
 
 ## Verification
@@ -45,3 +68,5 @@ remoteproc never probed.
 - `/dev/fastrpc-cdsp` present; CDSP survives forced stop/start cycles (3x).
 - `llama-cli`/`llama-server` on HTP0 at ~40 t/s generation with `-ngl 99`,
   including a ~1600-token prompt (1546 t/s prompt processing).
+- Output coherence verified: HTP0 perplexity 1.92 (CPU reference 1.92) with
+  `-fa off` + `GGML_HEXAGON_MM_SELECT=1`; correct free-form answers.
