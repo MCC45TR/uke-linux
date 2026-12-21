@@ -50,3 +50,7 @@ for current POCO Pad X1 results.
 
 saksham-991 contributed the [Hexagon HTP launcher and FastRPC search path](https://github.com/MCC45TR/uke-linux/pull/26)
 for the Xiaomi Pad 7, including the v73 flash attention settings.
+
+The [pogo keyboard report](https://github.com/MCC45TR/uke-linux/pull/25)
+from saksham-991 informed Uke Control's handling of replacement MiAuth
+challenges. Uke uses its own authentication service and firmware checks.
