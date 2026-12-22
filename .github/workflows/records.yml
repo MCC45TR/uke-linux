@@ -35,6 +35,8 @@ jobs:
           test ! -e AGENTS.md
           test ! -e PLAN.md
           test ! -e packages
+          test ! -e scripts
+          test -f uke-linux-hardware-support/components/uke-control/tools/npu/README.md
           test "$(git config -f .gitmodules --get submodule.uke-linux-hardware-support.path)" = uke-linux-hardware-support
           test ! -e senemeos.sh
           test -f senemos-uke-kernel/Makefile
