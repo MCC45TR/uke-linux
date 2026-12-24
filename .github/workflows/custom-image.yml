@@ -1,72 +1,121 @@
-name: Custom Fedora development image
+name: Stable Plasma singleboot installation test
 on:
   workflow_dispatch:
-    inputs:
-      release:
-        type: choice
-        options: [rawhide, '45']
-        default: rawhide
-      channel:
-        type: choice
-        options: [stable, dev]
-        default: stable
-      desktop:
-        type: choice
-        options: [kde-plasma, kde-mobile, gnome]
-        default: kde-plasma
-      shell:
-        type: choice
-        options: [bash, fish, zsh]
-        description: Login shell for new accounts (Fish recommended)
-        default: bash
-      filesystem:
-        type: choice
-        options: [ext4, btrfs, xfs, f2fs, zfs]
-        default: ext4
-      boot:
-        type: choice
-        options: [singb, multib, sbab]
-        default: singb
 permissions:
   contents: read
+env:
+  IMAGE_CHANNEL: stable
+  IMAGE_RELEASE: rawhide
+  IMAGE_KERNEL_RPM: 7.3.9-72.fc46
+  IMAGE_SHELL: bash
+  IMAGE_LAYOUTS: singb
+  IMAGE_BOOT: singb
+  IMAGE_DESKTOP: kde-plasma
 jobs:
-  compose:
+  core:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 240
-    env:
-      UKE_CONTAINER_ENGINE: docker
-      IMAGE_RELEASE: ${{ inputs.release }}
-      IMAGE_CHANNEL: ${{ inputs.channel }}
-      IMAGE_DESKTOP: ${{ inputs.desktop }}
-      IMAGE_SHELL: ${{ inputs.shell }}
-      IMAGE_FS: ${{ inputs.filesystem }}
-      IMAGE_BOOT: ${{ inputs.boot }}
+    timeout-minutes: 180
+    outputs:
+      digest: ${{ steps.build.outputs.core_sha256 }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          submodules: true
           persist-credentials: false
-      - id: build
-        run: |
-          set -Eeuo pipefail
-          args=(--build image --release "$IMAGE_RELEASE" --channel "$IMAGE_CHANNEL" --desktop "$IMAGE_DESKTOP"
-                --shell "$IMAGE_SHELL" --filesystem "$IMAGE_FS" --mode "$IMAGE_BOOT" --linux-size 8192)
-          ./ukelinux.sh "${args[@]}" --dry-run
+      - run: |
+          git submodule update --init --depth=1 uke-fedora-builder
+          ./ukelinux.sh --build image --dry-run --mode singb --linux-size 8192 --shell bash --release rawhide --channel stable --desktop kde-plasma --filesystem ext4 --kernel-rpm "$IMAGE_KERNEL_RPM"
           sudo apt-get update
           sudo apt-get install -y jq zstd
-          ./ukelinux.sh "${args[@]}" --out "$RUNNER_TEMP/image" --yes
-          dirs=("$RUNNER_TEMP"/image/image-*/artifacts)
-          [[ ${#dirs[@]} == 1 ]]
-          cd "${dirs[0]}"
-          sha256sum --strict --quiet --check SHA256SUMS
-          jq -e '.image_built and .physical_boot_tested==false and .kernel_rpm_signature=="verified COPR signature"' manifest.json
-          mkdir "$RUNNER_TEMP/result"
-          cp manifest.json boot.img "$(jq -er .partition manifest.json).img" "$RUNNER_TEMP/result/"
-          cd "$RUNNER_TEMP/result"
-          sha256sum manifest.json *.img > SHA256SUMS
+      - id: build
+        run: bash uke-fedora-builder/scripts/hosted-core.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: custom-${{ inputs.channel }}-${{ inputs.desktop }}-${{ inputs.boot }}
-          path: ${{ runner.temp }}/result
+          name: core-stable-rawhide
+          path: ${{ steps.build.outputs.core_archive }}
           compression-level: 0
+          retention-days: 1
           if-no-files-found: error
+  plasma:
+    needs: core
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    env:
+      CORE_SHA: ${{ needs.core.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth=1 uke-fedora-builder
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-stable-rawhide
+          path: ${{ runner.temp }}/shared
+      - run: sudo apt-get update && sudo apt-get install -y jq zstd
+      - id: image
+        run: bash uke-fedora-builder/scripts/standard-image.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stable-kde-plasma-singb
+          path: ${{ steps.image.outputs.directory }}
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+  verify:
+    needs: [core, plasma]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth=1 uke-fedora-builder
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: stable-kde-plasma-singb
+          path: ${{ runner.temp }}/series
+      - id: check
+        env:
+          CORE_SHA: ${{ needs.core.outputs.digest }}
+        run: |
+          set -Eeuo pipefail
+          bash uke-fedora-builder/scripts/verify-series.sh "$RUNNER_TEMP/series" rawhide stable "$CORE_SHA"
+          dir="$RUNNER_TEMP/series/stable-kde-plasma-singb"
+          jq -e '.kernel_display_name=="7.3.9-72-senemos" and .kernel_release=="7.3.9-72-unstable" and
+            .release_eligible==false and .direct_fastboot_layout=="stock-gpt-only" and
+            .credentials_included==false and .device_private_data_included==false and
+            .kernel_source_commit=="717f7d6c8fd26d3c066f936101b8c2011391cbf2" and
+            .targets==["super","userdata","dtbo_active","boot_active"]' "$dir/manifest.json"
+          files=("$dir"/*.zip)
+          [[ ${#files[@]} == 1 ]]
+          unzip -p "${files[0]}" android-info.txt | cmp - uke-fedora-builder/configs/images/rawhide-fastboot/android-info.txt
+          printf 'archive=%s\nsha=%s\n' "${files[0]}" "$(sha256sum "${files[0]}" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          tool="$RUNNER_TEMP/host-fastboot"
+          mkdir "$tool"
+          for archive in "${files[@]}"; do
+            if [[ -z $archive ]]; then continue; fi
+            unzip -p "$archive" android-info.txt | cmp - uke-fedora-builder/configs/images/rawhide-fastboot/android-info.txt
+            members=$(unzip -Z1 "$archive")
+            if grep -q '^uke-fastboot-linux-' <<< "$members"; then exit 1; fi
+            unzip -p "$archive" manifest.json |
+              jq -e '.direct_fastboot_layout=="stock-gpt-only" and .direct_fastboot_exact_capacity_check==false'
+          done
+          curl --proto '=https' -fsSL --retry 3 --max-filesize 16777216 \
+            https://dl.google.com/android/repository/platform-tools_r37.0.1-linux.zip -o "$tool/platform-tools.zip"
+          (cd "$tool"; echo 'd230f13842f60f782a8645f9c813f8f845bf36089ea7289f28c48f17979313f1  platform-tools.zip' | sha256sum -c --strict)
+          unzip -p "$tool/platform-tools.zip" platform-tools/fastboot > "$tool/stock-fastboot"
+          chmod 0755 "$tool/stock-fastboot"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends socat zip jq
+          FASTBOOT="$tool/stock-fastboot" bash uke-fedora-builder/tests/rawhide-fastboot-update.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: zip
+        with:
+          path: ${{ steps.check.outputs.archive }}
+          archive: false
+          if-no-files-found: error
+      - env:
+          SHA: ${{ steps.check.outputs.sha }}
+          DIGEST: ${{ steps.zip.outputs.artifact-digest }}
+          URL: ${{ steps.zip.outputs.artifact-url }}
+        run: |
+          [[ $SHA =~ ^[0-9a-f]{64}$ && $SHA == "$DIGEST" ]] || exit 1
+          printf '### Stable Plasma installation test\n\n[Fastboot ZIP](%s)\n\nSHA-256 `%s`\n\nKernel label 7.3.9-72-senemos, signed ABI 7.3.9-72-unstable. Stock GPT only. Installation erases userdata and replaces super.\n' "$URL" "$SHA" >> "$GITHUB_STEP_SUMMARY"
