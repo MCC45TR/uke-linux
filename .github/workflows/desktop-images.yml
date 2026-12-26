@@ -21,6 +21,10 @@ on:
         type: choice
         options: [all, singb]
         default: all
+      plasma_both_slots:
+        description: Fresh Dev Plasma singleboot only. Installing replaces both boot and DTBO slots including the fallback.
+        type: boolean
+        default: false
       kernel_rpm:
         description: Signed RPM version-release, resolved once in the shared core
         type: string
@@ -35,6 +39,7 @@ env:
   IMAGE_SHELL: ${{ inputs.shell }}
   IMAGE_LAYOUTS: ${{ inputs.layouts }}
   IMAGE_RELEASE: ${{ inputs.release }}
+  IMAGE_PLASMA_BOTH_SLOTS: ${{ inputs.plasma_both_slots }}
   IMAGE_KERNEL_RPM: ${{ inputs.kernel_rpm }}
 jobs:
   core:
@@ -48,6 +53,10 @@ jobs:
           submodules: true
           persist-credentials: false
       - run: |
+          if [[ $IMAGE_PLASMA_BOTH_SLOTS == true ]]; then
+            [[ $IMAGE_CHANNEL == dev && $IMAGE_RELEASE == rawhide && $IMAGE_LAYOUTS == singb ]]
+            echo 'Installing the Plasma ZIP replaces both boot and DTBO slots, super and userdata.' >> "$GITHUB_STEP_SUMMARY"
+          fi
           mode=multiboot
           if [[ $IMAGE_LAYOUTS == singb ]]; then mode=singleboot; fi
           ./ukelinux.sh --build image --dry-run --mode "$mode" --linux-size 8192 --shell "$IMAGE_SHELL" --release "$IMAGE_RELEASE" --channel "$IMAGE_CHANNEL" --kernel-rpm "$IMAGE_KERNEL_RPM"
