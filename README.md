@@ -4,7 +4,7 @@
 <h1>Uke Linux</h1>
 <p><strong>Fedora Rawhide for POCO Pad X1 and Xiaomi Pad 7</strong></p>
 <p>Uke Linux brings KDE Plasma on Wayland to Snapdragon 7+ Gen 3 tablets (SM7675). It runs standard Fedora userspace on a kernel adapted for Uke.</p>
-<p><strong>Experimental alpha</strong> · AArch64 · <code>uke</code> · Updated 13 December 2026</p>
+<p><strong>Experimental alpha</strong> · AArch64 · <code>uke</code> · Updated 28 December 2026</p>
 </td>
 <td width="35%" valign="top" align="center">
 <br>
@@ -23,23 +23,29 @@
 ## Downloads
 
 > [!NOTE]
-> **Coming soon.** Fedora Rawhide images for Uke are in development.
-> Download links, checksums and installation instructions will appear here at release.
+> **Experimental images.** The [release page](https://github.com/MCC45TR/uke-linux/releases) lists earlier test builds.
+> The hardware results below include newer development kernels. Check the kernel version and installation notes for the image you choose.
 
 > [!WARNING]
 > Fastboot singleboot installation replaces `userdata` and `super`. This erases Android and user data.
 > Back up your files, save matching stock firmware and prepare a recovery plan before installing.
-> Installation requires an unlocked bootloader. Charging and thermal protection still need further testing.
+> Charging and thermal protection still need further testing.
 
 ## Project status
 
 **Reference device** · POCO Pad X1 · 8 GB RAM · 512 GB storage
 
-Linux `7.3.8-35-senemos` is the latest kernel verified on this tablet.
-It boots through the stock Android bootloader and passes A/B slot health checks.
+On 28 December 2026, the reference tablet booted Fedora Rawhide with
+`7.4.0-46-senemos-development` and passed A/B slot health checks.
+The [7.4.x development branch](https://github.com/MCC45TR/senemos-uke-kernel-mainline/tree/7.4.x)
+and the [7.3.x stable branch](https://github.com/MCC45TR/senemos-uke-kernel-mainline/tree/7.3.x)
+have separate release histories. Features tested on Dev may reach Stable later.
 
 | Feature | Verified on POCO Pad X1 |
 | --- | --- |
+| **USB 3.2 Gen 2×1** | A direct USB-C connection to a PC negotiated **10 Gbit/s**. MTP and ADB transferred files in both directions. |
+| **UFS Gear 5** | 512 GB Kioxia storage reached **HS-G5 Rate B on two lanes** under load and returned to a lower gear at idle. |
+| **Hexagon NPU** | llama.cpp ran local language model inference on the Hexagon HTP through CDSP and FastRPC. |
 | **Cameras** | Both cameras capture full-resolution photos, stream 1080p30 video through PipeWire and record H.264. Tap-to-focus works on the rear camera. |
 | **Desktop** | KDE Plasma runs at 3200 × 2136 up to 144 Hz, with multitouch, automatic rotation, adaptive brightness and an on-screen keyboard. |
 | **Graphics and video** | Freedreno provides OpenGL ES acceleration, Turnip supports Vulkan and Qualcomm Iris handles video decoding and encoding. |
@@ -50,20 +56,24 @@ It boots through the stock Android bootloader and passes A/B slot health checks.
 ### Xiaomi Pad 7 compatibility
 
 A [community tester](https://github.com/MCC45TR/uke-linux/issues/18) reached
-KDE setup with an AVB footer and stock DTBO. Compatibility can vary by firmware,
-panel and storage configuration. Before testing, review reports on
-[boot](https://github.com/MCC45TR/uke-linux/issues/14),
-[emergency input](https://github.com/MCC45TR/uke-linux/issues/19) and
-[UFS writes](https://github.com/MCC45TR/uke-linux/issues/20).
-Full hardware support on Xiaomi Pad 7 remains unverified.
+KDE setup with an AVB footer and stock DTBO. Firmware, panel and storage
+variants can affect compatibility. The USB and UFS results above apply to
+the tested POCO Pad X1. Other models may negotiate different rates.
+
+Later kernels added [emergency console input](https://github.com/MCC45TR/uke-linux/issues/19)
+and corrected [UFS queue depth handling](https://github.com/MCC45TR/uke-linux/issues/20).
+Testing on the affected Pad 7 variants remains incomplete. See the
+[boot report](https://github.com/MCC45TR/uke-linux/issues/14) and the
+[open Pogo keyboard report](https://github.com/MCC45TR/uke-linux/issues/23)
+for device-specific details.
 
 ## Hardware support
 
-Results below cover **POCO Pad X1** tests through **13 December 2026** across
+Results below cover **POCO Pad X1** tests through **28 December 2026** across
 several Fedora Rawhide AArch64 builds. Each row describes a specific configuration.
 Kernel and package versions vary between tests.
 
-🟢 Working · 🟡 Partial · 🔴 Unavailable · ⚪ Unverified · ⏸️ Disabled
+🟢 Working · 🟡 Partial · 🟡 Experimental · 🔴 Unavailable · ⚪ Unverified · ⏸️ Disabled
 
 <details open>
 <summary><strong>Cameras and recording</strong></summary>
@@ -76,6 +86,7 @@ Kernel and package versions vary between tests.
 | H.264 recording | 🟢 Working | Iris encoded video directly from each camera’s buffers without copying raw frames. |
 | Camera controls | 🟢 Working | Tests covered exposure, sensor gain, contrast, saturation and 50/60 Hz anti-flicker settings. Two brightness levels are available for the rear torch. |
 | Document scanning | 🟢 Working | Uke Plasma Camera saved a two-page PDF with perspective correction. QR and barcode scanning run locally. |
+| Fixed-resolution video | 🟢 Working | Uke Plasma Camera 1.32.1 and later crop the image to the recording aspect ratio before scaling, including with stabilization enabled. A 16:9 recording shows less of a 4:3 scene. |
 | Dual-camera recording | 🟡 Partial | Picture-in-picture produced a 720p H.264 clip. Audio and recording duration still need work in this mode. |
 | Stabilization and color | 🟡 Partial | Both sensors supply factory white balance data. Stabilization in calls and color accuracy across lighting conditions need more testing. |
 
@@ -96,7 +107,7 @@ Kernel and package versions vary between tests.
 | Adreno 732 and OpenGL ES | 🟢 Working | Freedreno accelerates OpenGL ES rendering. Display tests included importing compressed Qualcomm buffers. |
 | Vulkan | 🟢 Working | Turnip ran graphics, transfer and compute workloads. Full conformance and variable-rate shading performance remain unverified. |
 | OpenCL | 🟡 Partial | Darktable initialized OpenCL through Rusticl on Adreno 732 with Mesa 26.3.1-5. Broader application testing is pending. |
-| Hardware video | 🟢 Working | Iris decoded H.264, HEVC and VP9 and encoded H.264 and HEVC. Tests included HEVC Main 10, direct 10-bit transcoding and short UHD encoding runs. Hardware AV1 is disabled on this device. |
+| Hardware video | 🟢 Working | Qualcomm Iris decoded H.264, HEVC and VP9. H.264 and HEVC passed 1080p120 encode and decode tests. Separate tests covered 4K60 encoding, HEVC Main 10 and 10-bit transcoding. Hardware AV1 is disabled. |
 | VA-API | 🟢 Working | Core Meta 1.4.2 accepts I420 and NV12 uploads. Both formats encoded and decoded all 24 frames in short H.264 tests. |
 | Browser video | 🟡 Partial | Chrome uses accelerated compositing and hardware decoding. Frame drops vary during 4K60 playback. Browser encoding, HDR and WebGPU need further testing. |
 
@@ -112,13 +123,13 @@ Kernel and package versions vary between tests.
 | Stylus | 🟡 Partial | Basic pen input works. Pressure, tilt and Focus Pen behavior still need physical verification. |
 | Power and volume buttons | 🟢 Working | Normal input works. Wake from deep sleep remains unverified. |
 | USB mouse and keyboard | 🟡 Partial | A docked USB mouse worked. Linux also detected a USB keyboard. Early-boot keyboard input still needs a physical test. |
-| Pogo keyboard | 🟡 Partial | Authentication and desktop integration are packaged. Physical typing, touchpad and wake behavior remain unverified. |
+| Pogo keyboard | 🟡 Partial | MiAuth and desktop integration are packaged. A [Pad 7 report](https://github.com/MCC45TR/uke-linux/issues/23) describes missing input and backlighting. Touchpad and wake behavior still need testing. |
 | Screen rotation | 🟢 Working | Automatic and manual rotation preserve touch alignment in all four orientations. |
 | Light and proximity | 🟢 Working | Front and rear light sensors drive automatic brightness. Front proximity readings distinguish near and far states. |
-| Motion and compass | 🟡 Partial | IIO supplies gyroscope, gravity, linear acceleration and rotation samples. Compass accuracy and calibration need further testing. |
+| Motion and compass | 🟡 Partial | IIO provides motion samples. Some orientation and compass requests time out, particularly during grouped reads. |
 | Magnetic cover | 🟢 Working | Cover events and closed-cover display layouts were tested. Automatic switching between dock layouts needs more physical testing. |
 | Ambient color and flicker | 🟢 Working | Ambient color readings drove display white balance. Flicker waveforms were captured alongside rear-camera video. Absolute calibration remains open. |
-| SAR and body proximity | ⏸️ Disabled | No usable sensor response was observed. |
+| SAR and body proximity | 🟡 Partial | The sensor hub returned SAR sensor and algorithm reports. Reliable body proximity detection still needs physical testing. |
 
 [Uke Keyboard](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main/components/uke-keyboard) · [Uke Control](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main/components/uke-control-qt)
 
@@ -133,7 +144,9 @@ Kernel and package versions vary between tests.
 | Bluetooth | 🟢 Working | Mouse pairing, reconnection, LDAC stereo playback and saved adapter settings across reboot were tested. Headset microphone modes remain unverified. |
 | KDE Connect | 🟡 Partial | Discovery works. Pairing and file transfers need testing. |
 | USB-C roles and power | 🟡 Partial | USB-C supports device mode, powered docks and role changes. Disconnecting a 4K display restored device mode. Power changes during sleep remain untested. |
-| USB hubs and SuperSpeed | 🟡 Partial | A Juo JH925 dock detected USB 2 and USB 3 devices. Its hub and Ethernet adapter enumerated at 5 Gbit/s. Sustained storage throughput remains unverified. |
+| USB 3.2 Gen 2×1 | 🟢 Working | With the tablet in device mode, both the PC and the USB controller reported a 10 Gbit/s link. Recovery also negotiated Gen 2×1 with ADB. Sustained file transfer throughput remains unmeasured. |
+| USB file transfer and debugging | 🟢 Working | MTP and ADB worked together. Uploads and downloads matched the original files. PTP listed and downloaded images and rejected deletion. |
+| USB hubs and SuperSpeed | 🟢 Working | The Juo JH925 dock detected USB 2 and USB 3 devices. Its hub and Ethernet adapter enumerated at 5 Gbit/s. Link speed depends on the host, cable and dock. |
 | USB serial and networking | 🟢 Working | Optional CDC ACM console and ECM networking with SSH were tested. Both are off by default. |
 | USB Ethernet | 🟢 Working | An RTL8153 adapter in the dock negotiated a 1 Gbit/s link. Sustained throughput and packet loss need further testing. |
 | USB-C DisplayPort | 🟢 Working | A Samsung M70F ran at 3840 × 2160 at 60 Hz over two HBR3 lanes with DSC alongside the internal 144 Hz panel. Timing selection matters on some monitors. |
@@ -164,14 +177,16 @@ Kernel and package versions vary between tests.
 
 | Feature | Status | Tested behavior and limits |
 | --- | --- | --- |
-| Fedora boot | 🟢 Working | Linux `7.3.8-35-unstable` boots through the stock Android bootloader into KDE Plasma. |
+| Fedora boot | 🟢 Working | Fedora Rawhide boots into KDE Plasma through the stock Android bootloader. The reference device passed boot checks on `7.4.0-46-senemos-development`. |
 | A/B updates | 🟢 Working | Signed updates stage the inactive slot. A controlled boot failure triggered rollback to the previously accepted slot. |
 | Reboot and shutdown | 🟢 Working | Normal reboot, shutdown and Fastboot entry were tested. Power-off charging is tracked separately below. |
-| Recovery | 🟡 Partial | Fedora Live Rescue booted with a read-only, dm-verity-verified root. Recovery entry, authentication and repair still need wider testing. |
+| Recovery | 🟡 Partial | Fedora Live Rescue booted with a read-only, dm-verity-verified root. Uke Recovery passed touchscreen, USB and return-to-Fedora checks. Repair workflows need wider testing. |
+| Emergency console | 🟡 Partial | The initramfs includes early ADSP support for USB-C input and a touchscreen terminal. Physical keyboard input at the emergency prompt on the affected Pad 7 remains unverified. |
 | CPU and power profiles | 🟢 Working | All eight cores and three frequency policies are active. Tested cluster peaks were about 1.90, 2.61 and 2.80 GHz. Power Saver caps the GPU at 633 MHz. |
 | Memory | 🟢 Working | Linux reports about 7.2 GiB of usable RAM on the 8 GB model. Long-duration stress testing remains open. |
-| UFS and ext4 | 🟢 Working | Kioxia UFS storage passed read/write integrity, WriteBooster, Hibern8 and dynamic gear tests. Under load, it reached HS-G4 Rate B ×2. |
-| UFS queues and encryption | 🟡 Partial | Nine hardware queues are exposed. Wrapped-key I/O passed on a dedicated test mapping. Encrypted root and secure automatic key release remain unverified. |
+| UFS Gear 5 | 🟢 Working | On the 512 GB Kioxia device, repeated 384 MiB direct reads reached HS-G5, Rate B, two lanes in FAST mode. The link also entered Gear 1 at idle and Hibern8 between transfers. |
+| UFS and ext4 | 🟢 Working | Linux exposed nine hardware queues. WriteBooster and readback integrity checks passed. The MCQ driver respects the device queue depth and retries matching busy and queue-full responses. The 128 GB SK hynix Pad 7 needs separate stress testing. |
+| Storage encryption | 🟡 Partial | Wrapped-key I/O passed on a dedicated test mapping. Encrypted root and secure automatic key release remain unverified. |
 | Bandwidth monitoring | 🟡 Partial | CPU and DDR monitoring and eight cache counters respond. Calibration and power savings need measurement. |
 | UEFI, EL2 and KVM | 🟡 Partial | An experimental U-Boot setup launched Fedora at EL1. UEFI, physical EL2 entry and KVM remain unverified on the reference installation. |
 
@@ -187,17 +202,24 @@ Kernel and package versions vary between tests.
 | Charge limits | 🟡 Partial | Firmware thresholds are adjustable. Charging stopped near the selected upper limit. Restart behavior needs more testing. |
 | Charging and thermal protection | 🟡 Partial | Temperature reporting, CPU and GPU limits and protection service startup were tested. Physical cutoff, moisture detection and fault response still need validation. |
 | Battery bypass | ⚪ Unverified | Low battery current on dock power does not establish battery isolation. |
-| Power-off charging | ⚪ Unverified | Charging-only mode booted in a virtual machine. Mode entry, screen timeout and button behavior still need testing on hardware. |
+| Power-off charging | 🟡 Partial | The initramfs hands charger mode to a systemd generator. Target selection passed isolated tests. A full powered-off charging cycle on the affected Xiaomi Pad 7 remains unverified. |
 | Suspend-to-idle | 🟡 Partial | RTC wake, sensor recovery and restoration of the previous display state passed short tests. Repeated cycles, Wi-Fi, dock recovery and sleep power use need more testing. |
 | Deep sleep and wake | ⚪ Unverified | Reliable wake from the power button, keyboard or USB cable remains unverified. |
 | Hibernation | 🔴 Unavailable | Swap and zswap work. A protected resume path is still in development. |
 | Notification LED and flashlight | 🟢 Working | Uke Control adjusts RGB color and brightness. Flashlight settings include off, 50% and 100%. |
 | Clock | 🟡 Partial | Saved time is restored before network synchronization. RTC alarms can wake the tablet. Independent wall-clock retention remains unverified. |
-| Platform services | 🟡 Partial | ADSP, WPSS and PMIC GLINK services run. CDSP compute and broader restart recovery need more testing. |
-| Hexagon NPU | 🟡 Experimental | [HTP0 launcher and checks](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main/components/uke-control/tools/npu) for llama.cpp. Model inference on the POCO Pad X1 remains unverified. |
+| Platform services | 🟡 Partial | ADSP, WPSS and PMIC GLINK services run. The Cliffs PAS driver starts the CDSP on demand for FastRPC clients. Recovery after a DSP restart needs wider testing. |
+| Hexagon NPU | 🟡 Experimental | The [HTP launcher](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main/components/uke-control/tools/npu) ran Qwen3 1.7B with llama.cpp on the tablet. Model compatibility varies. The tested document recognition pipeline kept vision processing on the CPU. |
 | CoreSight tracing | ⏸️ Disabled | Tracing remains disabled following earlier resets. |
 
 </details>
+
+### Waydroid networking
+
+The [Linux 7.4 configuration](https://github.com/MCC45TR/senemos-uke-kernel-mainline/blob/7.4.x/kernel/patches/cumulative/linux-7.4/arm64.config)
+includes XFRM, IPv4 and IPv6 ESP, NFLOG and the u32 match required by Android
+`netd`. ARM64 guest tests passed. A full Android 16 Waydroid boot on the tablet
+remains unconfirmed.
 
 ## Distribution branches
 
@@ -245,7 +267,7 @@ git submodule update --init --recursive
 
 **GitHub Actions**
 
-- [Standard images](.github/workflows/desktop-images.yml) cover KDE Plasma and GNOME for singleboot and multiboot.
+- [Standard images](.github/workflows/desktop-images.yml) offer Fedora Rawhide or Fedora 45 with KDE Plasma or GNOME. Choose the Stable or Dev channel and the boot layout for your device.
 - [Custom images](.github/workflows/custom-image.yml) let you build individual configurations.
 
 Treat these artifacts as development builds until installation and recovery
@@ -277,7 +299,7 @@ for your installation.
 | --- | --- |
 | Getting started | [Build guide](https://github.com/MCC45TR/uke-fedora-builder/blob/main/docs/PUBLIC-BUILD.md) · [Image profiles](https://github.com/MCC45TR/uke-fedora-builder/blob/main/docs/guides/desktop-image-profiles.md) · [Manual installation](https://github.com/MCC45TR/uke-fedora-builder/blob/main/docs/PUBLIC-BUILD.md#output-and-manual-installation) |
 | Project updates | [Changelog](CHANGELOG.md) · [Distribution roadmap](DISTRIBUTIONS.md) · [Desktop gallery](assets/screenshots/README.md) |
-| Development | [Kernel layout](https://github.com/MCC45TR/senemos-uke-kernel-mainline/blob/7.3.x/docs/README.md) · [Hardware Support](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main) |
+| Development | [Kernel layout](https://github.com/MCC45TR/senemos-uke-kernel-mainline/blob/7.4.x/docs/README.md) · [Kernel patches](https://github.com/MCC45TR/senemos-uke-kernel-mainline/tree/7.4.x/kernel/patches) · [Hardware Support](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main) |
 | Contributing | [Contribution guide](CONTRIBUTING.md) · [Report a bug](https://github.com/MCC45TR/uke-linux/issues/new?template=bug_report.yml) · [Security policy](SECURITY.md) |
 
 When reporting a hardware issue, include your tablet model, memory and storage
@@ -288,7 +310,7 @@ serial numbers, credentials and personal data from logs and screenshots.
 
 | Component | Repository |
 | --- | --- |
-| Kernel and device trees | [senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline/tree/7.3.x) |
+| Kernel and device trees | [Senemos 7.4.x · Dev](https://github.com/MCC45TR/senemos-uke-kernel-mainline/tree/7.4.x) · [Senemos 7.3.x · Stable](https://github.com/MCC45TR/senemos-uke-kernel-mainline/tree/7.3.x) |
 | Drivers, applications and packaging | [uke-linux-hardware-support](https://github.com/MCC45TR/uke-linux-hardware-support/tree/main) |
 | Image builder | [uke-fedora-builder](https://github.com/MCC45TR/uke-fedora-builder/tree/main) |
 | Image distribution | [uke-linux-images](https://github.com/MCC45TR/uke-linux-images/tree/main) |
@@ -307,6 +329,9 @@ improvements to the build scripts.
 Special thanks to [Shantil-K](https://github.com/Shantil-K) for major contributions
 to camera bring-up and image quality, offline charging, Wi-Fi Direct, display wake times,
 speaker protection, UFS storage support and many other kernel and hardware improvements.
+
+Thanks to [saksham-991](https://github.com/saksham-991) for the Hexagon HTP
+launcher and the Pogo keyboard authentication report.
 
 See [contributor profiles and Xiaomi Pad 7 compatibility notes](AUTHORS.md).
 
