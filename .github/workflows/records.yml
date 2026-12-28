@@ -47,7 +47,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends jq ripgrep shellcheck
           ./ukelinux.sh --self-test
           ./ukelinux.sh --build core --distro=fedora --offline --dry-run
-          shellcheck --source-path=uke-fedora-builder ukelinux.sh uke-fedora-builder/src/public/*.sh uke-fedora-builder/src/image/*.sh uke-fedora-builder/src/audit/*.sh uke-fedora-builder/tests/*.sh
+          shellcheck -x --source-path=uke-fedora-builder ukelinux.sh
+          for group in src/public src/image src/audit tests; do
+            shellcheck -x --source-path=uke-fedora-builder "uke-fedora-builder/$group/"*.sh
+          done
   refresh:
     if: >-
       github.ref == 'refs/heads/Fedora' &&
